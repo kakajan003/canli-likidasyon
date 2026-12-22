@@ -1,0 +1,11 @@
+{
+  "name": "likidasyon",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test \"test/*.test.js\""
+  },
+  "devDependencies": { "esbuild": "^0.25.0", "lightweight-charts": "^5.0.8" }
+}

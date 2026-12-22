@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="tr" class="phone t-sum">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; connect-src https://api.hyperliquid.xyz wss://api.hyperliquid.xyz; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0c1116">
+<meta name="description" content="Hyperliquid xyz piyasalarında 7 varlığın canlı likidasyonları. Live liquidations for 7 assets.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Likidasyon">
+<title>Canlı Likidasyonlar</title>
+<link rel="icon" href="icon-192.png" sizes="192x192">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css?v=__V__">
+</head>
+<body>
+<header>
+  <h1 data-t="title"></h1>
+  <span id="clock" class="num" role="timer"></span>
+  <select id="zoneTop" data-l="zone"></select>
+  <button id="viewTop" type="button"></button>
+</header>
+<div id="status" role="status"></div>
+<section id="hero"></section>
+<nav id="filters">
+  <div class="chips" id="wins" role="group" data-l="window"></div>
+  <div class="chips" id="assets" role="group" data-l="asset"></div>
+</nav>
+<main>
+  <section class="pane" id="p-sum"><div id="cards"></div></section>
+  <section class="pane panel" id="p-chart">
+    <h2><span data-t="chart"></span> <b id="chartName"></b></h2>
+    <div id="chart"></div>
+    <p class="dim" id="secNote" data-t="secNote"></p>
+    <p class="legend"><i class="dl"></i><span data-t="legendL"></span><br><i class="ds"></i><span data-t="legendS"></span><br><i class="dg"></i><span data-t="gapShade"></span></p>
+  </section>
+  <section class="pane panel" id="p-feed">
+    <h2 data-t="feed"></h2>
+    <div id="feed"></div>
+    <p class="dim" data-t="histNote"></p>
+  </section>
+  <section class="pane panel" id="p-map">
+    <h2><span data-t="map"></span> <b id="mapName"></b></h2>
+    <div class="row"><span class="dim" data-t="range"></span><div class="chips" id="ranges" role="group" data-l="range"></div></div>
+    <p id="mapMeta" class="dim num"></p>
+    <div id="map"></div>
+    <p class="dim" data-t="mapNote"></p>
+  </section>
+  <section class="pane panel" id="p-set">
+    <h2 data-t="set"></h2>
+    <div class="set"><label for="zone" data-t="zone"></label><select id="zone"></select></div>
+    <div class="set"><label for="min" data-t="min"></label><input id="min" type="number" min="0" step="100" inputmode="numeric"></div>
+    <div class="set"><label for="snd" data-t="sound"></label><input id="snd" type="checkbox"></div>
+    <div class="set"><label for="sndMin" data-t="from"></label><input id="sndMin" type="number" min="0" step="1000" inputmode="numeric"></div>
+    <div class="set"><label for="wake" data-t="wake"></label><input id="wake" type="checkbox"></div>
+    <div class="set"><span data-t="view"></span><div class="seg" id="views" role="group" data-l="view"></div></div>
+    <div class="set"><span data-t="lang"></span><div class="seg" id="langs" role="group" data-l="lang"></div></div>
+    <div class="set"><span data-t="since"></span><b id="since" class="num"></b></div>
+    <div class="set"><span data-t="used"></span><b id="used" class="num"></b></div>
+  </section>
+</main>
+<footer>
+  <p id="foot"></p>
+  <p class="dim">Charts: <a href="https://www.tradingview.com/" rel="noopener">TradingView</a> Lightweight Charts™ · <a href="LICENSES.txt" data-t="lic"></a></p>
+</footer>
+<nav id="tabs"></nav>
+<div id="other" hidden><p data-t="otherTab"></p><button id="takeOver" type="button" data-t="useHere"></button></div>
+<noscript>JavaScript gerekli. / JavaScript is required.</noscript>
+<script type="module" src="app.js?v=__V__"></script>
+</body>
+</html>
