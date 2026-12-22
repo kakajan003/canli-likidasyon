@@ -78,14 +78,14 @@ export class Rest {
   clear(prio) { for (const j of this.q[prio].splice(0)) j.rej(err('cancelled')); }
   pump() {
     clearTimeout(this.timer); const now = Date.now(), young = now - this.born < MIN; // the exchange allows 1200 per minute and address
-    const past = Math.max(0, now - this.at) / MIN; this.at = Math.max(now, this.at); this.refill = Math.min(1000, this.refill + past * 40);
-    this.tokens = Math.min(young ? 600 : 400, this.tokens + past * Math.min(young ? 500 : 1000, this.refill));
+    const past = Math.max(0, now - this.at) / MIN; this.at = Math.max(now, this.at); this.refill = Math.min(1000, this.refill + past * 60);
+    const rate = Math.min(young ? 500 : 1000, this.refill); this.tokens = Math.min(young ? 600 : 200, this.tokens + past * rate); // never more than 1200 within a minute
     if (now >= this.pausedUntil) {
       // Trade lookups and repairs are not queued: "pull" picks the most useful one at the moment it can be sent.
       const go = (p, floor) => { if (this.busy >= 8 || this.tokens - (this.q[p][0]?.weight ?? [22, 26, 2][p]) < floor) return false; const j = this.q[p].shift() || this.next(p); if (j) this.run(j); return !!j; };
       const wait = (p) => { if (p === 1 && !this.q[1].length) { const j = this.next(1); if (j) this.q[1].push(j); } return this.q[p].length; };
       const due = (p, ms) => now - this.ran[p] > ms && wait(p) && !go(p, 0); // in a busy market the lower priorities still get a regular turn
-      if (!due(1, young ? 12000 : 6000) && !due(2, 250)) { while (go(0, 0)); while (go(1, 100)); while (go(2, 60)); }
+      if (!due(1, this.hurry ? 5000 : 1e7 / rate) && !due(2, 2.5e5 / rate)) { while (go(0, 0)); while (go(1, 100)); while (go(2, 60)); }
     }
     if (this.q.some((x) => x.length)) this.timer = setTimeout(() => this.pump(), Math.max(80, this.pausedUntil - now));
   }
@@ -94,14 +94,17 @@ export class Rest {
     this.busy++; this.tokens -= j.weight; this.spent += j.weight; this.ran[j.prio] = Date.now();
     try {
       const d = await (j.ws && !j.tries && this.live.up ? this.viaSocket(j) : this.viaFetch(j));
-      this.back = 2000; this.fails = 0;
+      if (Date.now() > this.pausedUntil + 5000) this.back = 2000; this.fails = 0;
       if (j.per && Array.isArray(d)) { const real = 20 + d.length / j.per; this.tokens += j.weight - real; this.spent += real - j.weight; } // settle the estimate
       j.res(d);
     } catch (e) {
       this.fails++; this.lastError = e.message;
       if (e.limited) { // too many requests, perhaps from other devices on the same connection: pause, then ask less often and speed up slowly
-        const now = Date.now(); this.limited++; if (now > (this.cutAt || 0) + 5000) { this.cutAt = now; this.refill = Math.max(400, this.refill * 0.8); }
-        this.pausedUntil = now + this.back; this.back = Math.min(20000, this.back * 2); this.tokens = Math.min(this.tokens, 0); this.at = this.pausedUntil;
+        const now = Date.now(); this.limited++;
+        if (now >= this.pausedUntil) { // questions that were already under way are refused together: that counts once
+          this.pausedUntil = now + this.back; this.back = Math.min(16000, this.back * 2); this.tokens = Math.min(this.tokens, 0); this.at = this.pausedUntil;
+          if (now > (this.cutAt || 0) + 20000) { this.cutAt = now; this.refill = Math.max(500, this.refill * 0.85); }
+        }
       }
       if (++j.tries < 4 && !e.fatal) setTimeout(() => { this.q[j.prio].unshift(j); this.pump(); }, 400 * j.tries); else j.rej(e);
     } finally { this.busy--; this.pump(); }

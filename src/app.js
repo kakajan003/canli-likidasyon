@@ -35,7 +35,7 @@ function win(coin, from, w) {
   const r = { ...totals(store.events.values(), { coin, from, to: from + w, min: S.min, since: engine.startedAt }), ...engine.cover(coin, from, from + w) };
   r.state = windowState({ connected: engine.connected(coin), ...r }); return r;
 }
-const say = (r) => t()[r.state].replace('{n}', r.pending); // only for windows without a liquidation
+const say = (r) => t()[r.state === 'none' && S.min ? 'noneMin' : r.state].replace('{n}', r.pending).replace('{x}', usd(S.min * 1e6)); // only for windows without a liquidation
 const notes = (r) => [r.state === 'gap' ? '' : r.missing ? t().gapN.replace('{n}', r.missing) : r.unknown ? t().gapU : '', r.pending && r.state !== 'verifying' ? t().pendN.replace('{n}', r.pending) : ''].filter(Boolean).join(' · ');
 
 // ---- layout: phone or tablet/computer, automatic unless chosen by hand
@@ -81,6 +81,8 @@ const shows = (x) => mode === 'wide' || S.tab === x;
 function render() {
   const n = now(), T0 = t(), st = engine.status();
   set($('clock'), time(n)); status(st); hero(n);
+  const wa = windowStart(n, S.w, off()), info = [S.w === MIN ? '' : `${wName(S.w)}: ${time(wa)}–${time(wa + S.w)} · ${T0.closes} ${cd(wa + S.w - n)}`, S.min ? T0.filter.replace('{x}', usd(S.min * 1e6)) : ''].filter(Boolean).join(' · ');
+  $('winInfo').hidden = !info; set($('winInfo'), info);
   if (shows('sum')) {
     const a = windowStart(n, S.w, off()), latest = {}; for (const e of store.events.values()) if (e.usd6 >= S.min * 1e6 && (!latest[e.c] || e.t > latest[e.c].t)) latest[e.c] = e;
     for (const c of COINS) {
@@ -90,7 +92,7 @@ function render() {
       set(k.L, show ? usd(r.long6) : z); set(k.S, show ? usd(r.short6) : z); set(k.D, show ? usd(r.long6 - r.short6) : z); set(k.N, show ? r.n : r.state === 'none' ? 0 : '–');
       const share = show ? Math.round((100 * r.long6) / (r.long6 + r.short6)) : 0, [x, y] = k.bar.children, wx = share + '%', wy = show ? 100 - share + '%' : '0%'; if (x.style.width !== wx) x.style.width = wx; if (y.style.width !== wy) y.style.width = wy;
       prevLine(k.prev, p, a - S.w, `${T0.prev} ${time(a - S.w)}: `);
-      const lt = l ? `${T0.lastLiq}: ${sideTxt(l.s)} ${price(l.usd6 / 1e6 / l.sz)} · ${usd(l.usd6)} · ${dayNo(l.t) === dayNo(n) ? '' : day(l.t, 'short') + ' '}${time(l.t)}` : T0.noLast; if (k.lt !== lt) { k.lt = lt; if (l) k.last.replaceChildren(`${T0.lastLiq}: `, el('b', l.s, sideTxt(l.s)), lt.slice(`${T0.lastLiq}: ${sideTxt(l.s)}`.length)); else set(k.last, lt); }
+      const lt = l ? `${T0.lastLiq}: ${sideTxt(l.s)} ${price(l.usd6 / 1e6 / l.sz)} · ${usd(l.usd6)} · ${dayNo(l.t) === dayNo(n) ? '' : day(l.t, 'short') + ' '}${time(l.t)}` : S.min ? T0.noFeed : T0.noLast; if (k.lt !== lt) { k.lt = lt; if (l) k.last.replaceChildren(`${T0.lastLiq}: `, el('b', l.s, sideTxt(l.s)), lt.slice(`${T0.lastLiq}: ${sideTxt(l.s)}`.length)); else set(k.last, lt); }
     }
   }
   if (shows('feed')) feed(n); if (shows('chart')) drawLive(); map.show(shows('map') && !document.hidden && mapSeen); if (shows('map')) drawMap();
@@ -111,7 +113,7 @@ function hero(n) {
   const T0 = t(), box = $('hero'), a = minuteOf(n), left = a + MIN - n, r = win(S.asset || null, a, MIN), p = win(S.asset || null, a - MIN, MIN), closing = left <= 2000;
   if (!H) { H = { a: el('span'), b: el('span', 'num'), cd: el('div', 'cd num'), v: el('div', 'v'), f: el('div', 'f num') }; const h = el('div', 'h'); h.append(H.a, H.b); box.replaceChildren(h, H.cd, H.v, H.f); }
   cls(box, closing ? 'close' : ''); set(H.a, `${closing ? T0.final2 : T0.hero} · ${S.asset ? T0.names[S.asset] : T0.all}`); set(H.b, `${time(a)}–${time(a + MIN)}`); set(H.cd, cd(left));
-  const key = S.lang + r.state + r.long6 + '/' + r.short6 + (r.state === 'verifying' ? r.pending : ''); if (H.key !== key) { H.key = key; H.v.replaceChildren(...(r.state === 'data' ? [['L', T0.longs, r.long6], ['S', T0.shorts, r.short6]].map(([k, l, x]) => { const d = el('div', '', l); d.append(el('b', 'num ' + k, usd(x))); return d; }) : [el('div', 'msg', say(r))])); }
+  const key = S.lang + r.state + r.long6 + '/' + r.short6 + (r.state === 'verifying' ? r.pending : '') + '|' + S.min; if (H.key !== key) { H.key = key; H.v.replaceChildren(...(r.state === 'data' ? [['L', T0.longs, r.long6], ['S', T0.shorts, r.short6]].map(([k, l, x]) => { const d = el('div', '', l); d.append(el('b', 'num ' + k, usd(x))); return d; }) : [el('div', 'msg', say(r))])); }
   const w = notes(r); prevLine(H.f, p, a - MIN, (w ? w + ' · ' : '') + `${T0.prev}: `);
 }
 function feed(n) {

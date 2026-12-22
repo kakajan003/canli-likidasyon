@@ -56,7 +56,7 @@ export class Engine {
       if (b - a > 2500 || !r?.time) return;
       push(this.drift, { rtt: b - a, o: r.time - (a + b) / 2 }, 5);
       const o = this.drift.reduce((x, y) => (y.rtt < x.rtt ? y : x)).o, off = Math.abs(o) > 700 ? Math.round(o) : 0;
-      if (Math.abs(off - this.off) > 300) { this.startedAt += off - this.off; this.off = off; this.lat = []; this.conf = []; this.cur = minuteOf(this.now()); this.version++; }
+      if (Math.abs(off - this.off) > 300) { this.startedAt += off - this.off; this.off = off; this.backTo = null; this.lat = []; this.conf = []; this.cur = minuteOf(this.now()); this.version++; }
     } catch { /* tried again in a minute */ }
   }
 
@@ -167,7 +167,7 @@ export class Engine {
 
   // Follow wallets live when that is cheaper than asking for their trades one by one. In quiet hours few are worth
   // their mobile data; the busier the market, the more get followed.
-  load() { let n = 0; for (const p of this.pending.values()) if (!p.old) n++; return Math.min(1, Math.max(n / 80, (this.rate || 0) / 800, this.rest.tokens < 80 ? 0.6 : 0)); }
+  load() { let n = 0; for (const p of this.pending.values()) if (!p.old) n++; return Math.min(1, Math.max(n / 80, (this.rate || 0) / (0.8 * (this.rest.refill || 1000)), this.rest.tokens < 80 ? 0.6 : 0)); }
   follows(u) { if (!this.followed.has(u) && u !== BACKSTOP) { this.followed.set(u, { at: Date.now(), ack: false, bytes: 0, rel: 0 }); this.live.sub({ type: 'userFills', user: u }); } }
   unfollow(u) { this.followed.delete(u); this.live.unsub({ type: 'userFills', user: u }); }
   pick() {
@@ -201,8 +201,10 @@ export class Engine {
       if (M.off !== M.n - M.priv) M.eq = 0; else if (!M.eq) M.eq = wall; else if (!M.n || wall - M.eq > 1200) { M.cur = true; this.version++; }
     }
     for (const [u, t] of this.busy) if (wall > t) this.busy.delete(u); for (const [k, t] of this.victims) if (wall - t > MIN) this.victims.delete(k);
+    if (wall > (this.lookAt || 0)) { this.lookAt = wall + 1000; const first = minuteOf(this.startedAt); this.rest.hurry = this.bad().some((M) => M.m >= first); } // trades missing since the page opened are fetched sooner
     this.rest.pump();
     if (wall > (this.auditAt ?? Infinity)) { this.auditAt = null; this.audit().catch(() => { this.auditAt ??= Date.now() + 5000; }); }
+    if (wall > (this.backAt || 0)) { this.backAt = wall + 5000; if (minuteOf(now - 3000) > (this.backTo ?? minuteOf(this.startedAt))) this.backstop().catch(() => { /* asked again in 5 s */ }); }
     if (wall > (this.pickAt || 0) || (wall - this.pickedAt > 20 * SEC && this.load() > 0.7)) this.pick();
     if (wall > (this.syncAt || 0)) this.syncClock();
     if (wall > (this.rateAt || 0)) { this.rate = this.rest.spent; this.rest.spent = 0; this.rateAt = wall + MIN; }
@@ -223,7 +225,18 @@ export class Engine {
       this.settle(); this.version++; this.idle = [0, 0];
     } finally { this.auditing = false; }
   }
-  settle() { const cur = minuteOf(this.now()); for (const M of this.store.mins.values()) if (!M.done && M.rest && M.m < cur && !M.open && !M.bad && !this.store.lack(M)) this.store.finish(M); }
+  // Positions handed over to the exchange's backstop are not in the public trade count, so a lost one would go unnoticed.
+  // After every minute the backstop's own records are read as well; only then can the minute count as proven.
+  async backstop() {
+    const end = minuteOf(this.now() - 3000), from = this.backTo ?? minuteOf(this.startedAt); if (this.backBusy || end <= from) return; this.backBusy = true;
+    try {
+      const a = from - 2 * MIN, f = await this.rest.call({ type: 'userFillsByTime', user: BACKSTOP, startTime: a, endTime: end - 1 }, 22, 0, { per: 20, first: true });
+      for (const x of f) this.onFill(x, BACKSTOP, 'heal');
+      this.backTo = f.length < 2000 ? end : Math.max(from, minuteOf(f.reduce((m, x) => Math.max(m, x.time), 0))); // at most 2000 records per answer
+      this.settle(); this.version++;
+    } finally { this.backBusy = false; }
+  }
+  settle() { const cur = minuteOf(this.now()), first = minuteOf(this.startedAt), to = this.backTo ?? first; for (const M of this.store.mins.values()) if (!M.done && M.rest && M.m < cur && (M.m < first || M.m < to) && !M.open && !M.bad && !this.store.lack(M)) this.store.finish(M); }
   bad() { const cur = minuteOf(this.now()), out = []; for (const M of this.store.mins.values()) if (!M.done && M.rest && M.m < cur && M.m >= cur - BACK && this.store.lack(M)) out.push(M); return out; }
 
   // Backfill: ask the wallets most likely to have taken part for their records of incomplete minutes. Minutes since the

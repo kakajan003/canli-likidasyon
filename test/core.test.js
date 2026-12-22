@@ -5,7 +5,7 @@ import { Store } from '../src/store.js';
 import { Engine } from '../src/engine.js';
 import { Rest } from '../src/net.js';
 const T0 = Math.floor(Date.now() / MIN) * MIN - 5 * MIN, C = COINS[0], A = '0xaa', B = '0xbb', V = '0xcc';
-const mk = () => { const store = new Store(), asked = []; const live = { subs: [], sub(s) { this.subs.push(s); }, unsub() {}, start() {}, stop() {}, up: true, lastMsg: Date.now(), bytes: 0 }, rest = { q: [[], [], []], pump() {}, tokens: 400, bytes: 0, spent: 0, clear() {}, call: async (b) => (asked.push(b), []) }; const e = new Engine({ store, live, rest }); e.upAt = Date.now(); e.cur = minuteOf(Date.now()); return { e, store, asked }; };
+const mk = () => { const store = new Store(), asked = []; const live = { subs: [], sub(s) { this.subs.push(s); }, unsub() {}, start() {}, stop() {}, up: true, lastMsg: Date.now(), bytes: 0 }, rest = { q: [[], [], []], pump() {}, tokens: 400, bytes: 0, spent: 0, clear() {}, call: async (b) => (asked.push(b), []) }; const e = new Engine({ store, live, rest }); e.upAt = e.startedAt = Date.now(); e.cur = minuteOf(Date.now()); return { e, store, asked }; };
 const trade = (tid, t = T0, o = {}) => ({ coin: C, side: 'A', px: '84.5', sz: '10', time: t, hash: '0x1', tid, users: [A, V], ...o });
 const fill = (tid, side, t = T0, liq = null, o = {}) => ({ coin: C, px: '84.5', sz: '10', side, time: t, hash: '0x1', tid, crossed: false, ...(liq ? { liquidation: { liquidatedUser: liq, markPx: '84.5', method: 'market' } } : {}), ...o });
 
@@ -54,13 +54,25 @@ test('reconnect: continuity is only assumed when the repeated trades overlap wit
   e.live.downSince = m0 - MIN - 1000; e.onDown(); assert.equal(e.sure(C, m0), false); e.onUp(); msg(m0 - 3 * MIN, m0 - 2 * MIN, m0 - 100); assert.equal(e.sure(C, m0 - 4 * MIN), true); assert.equal(e.cover(C, m0 - 2 * MIN, m0).unknown, false);
   e.onDown(); e.onUp(); msg(m0 - 100, m0 + 200); assert.equal(e.sure(C, m0 - MIN), false); assert.equal(e.sure(C, m0), true);
 });
-test('too many requests: pauses, asks less often, still gets the answer', async () => {
-  let n = 0; const rest = new Rest({ up: true, post: async () => (++n === 1 ? { type: 'error', payload: '429 Too Many Requests' } : { type: 'info', payload: { data: [1] } }) }); rest.back = 60; rest.viaFetch = rest.viaSocket;
-  const t = Date.now(); assert.deepEqual(await rest.call({ type: 'x' }, 2, 0, { ws: true }), [1]); assert.ok(Date.now() - t >= 60); assert.equal(rest.limited, 1); assert.ok(rest.refill <= 801 && rest.tokens < 20);
+test('too many requests: pauses once, asks less often, still gets every answer', async () => {
+  let n = 0; const rest = new Rest({ up: true, post: async () => (++n <= 4 ? { type: 'error', payload: '429 Too Many Requests' } : { type: 'info', payload: { data: [n] } }) }); rest.back = 60; rest.viaFetch = rest.viaSocket;
+  const t = Date.now(), all = await Promise.all([1, 2, 3, 4].map(() => rest.call({ type: 'x' }, 2, 0, { ws: true }))); assert.equal(all.length, 4); assert.ok(all.every((x) => x[0] > 4)); assert.ok(Date.now() - t >= 60); assert.equal(rest.limited, 4); assert.equal(rest.back, 120); assert.ok(rest.refill >= 850 && rest.refill < 852);
+});
+test('never more than 1200 request weight within a minute', () => {
+  const real = Date.now; let now = real(); Date.now = () => now; try {
+    const rest = new Rest({ up: true }), spent = []; clearTimeout(rest.timer); rest.run = (j) => { rest.tokens -= j.weight; rest.ran[j.prio] = now; spent.push([now, j.weight]); }; rest.pull = (p) => (now % 90000 < 45000 ? null : { body: {}, weight: p ? 26 : 22 });
+    for (let i = 0; i < 3600; i++) { now += 100; rest.pump(); clearTimeout(rest.timer); } let top = 0; for (const [t] of spent) top = Math.max(top, spent.filter(([x]) => x >= t && x < t + 60000).reduce((s, x) => s + x[1], 0)); assert.ok(top > 900 && top <= 1230, String(top));
+  } finally { Date.now = real; }
 });
 test('transfers to the exchange backstop are counted but do not hide missing trades', () => {
   const { e, store } = mk(); e.onFill(fill(9, 'A', T0, V, { liquidation: { liquidatedUser: V, markPx: '84', method: 'backstop' } }), V, 'lookup'); assert.equal(store.events.size, 1); const M = store.get(C, T0); M.off = 1; M.rest = true; assert.equal(store.lack(M), 1);
   e.onTrade(trade(9), T0 + 500); assert.equal(store.lack(M), 0); assert.equal(M.n, 1);
+});
+test('a minute only counts as proven after the backstop records were read; a lost backstop liquidation is found there, once', async () => {
+  const { e, store } = mk(), S = T0 - MIN; e.startedAt = S; e.onTrade(trade(1), T0 + 300); e.onFill(fill(1, 'B'), A, 'stream'); const M = store.get(C, T0); M.off = 1; M.rest = true; e.settle(); assert.equal(M.done, false);
+  let ask = null; e.rest.call = async (b) => { ask = b; return [fill(7, 'B', T0 + 5, V, { liquidation: { liquidatedUser: V, markPx: '84', method: 'backstop' } })]; }; await e.backstop(); assert.equal(ask.user, '0x4000000000000000000000000000000000000001'); assert.ok(ask.startTime <= S);
+  assert.equal(M.done, true); assert.equal(store.lack(M), 0); assert.equal(store.events.size, 1); assert.equal([...store.events.values()][0].s, 'L'); const last = e.backTo; e.backTo = S; await e.backstop(); assert.equal(e.backTo, last); assert.equal([...store.events.values()][0].n, 1);
+  e.backTo = S; e.rest.call = async () => { throw new Error('offline'); }; await assert.rejects(e.backstop()); assert.equal(e.backTo, S); assert.equal(e.backBusy, false);
 });
 test('unknown time is reported as unknown, never as "none"', () => { const { e } = mk(); assert.equal(e.cover(C, T0, T0 + MIN).unknown, true); assert.equal(e.cover(null, T0 - HOUR, T0).unknown, true); });
 test('late additions are marked, also after saving and loading; nothing is counted twice', () => {

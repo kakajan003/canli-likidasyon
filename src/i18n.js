@@ -2,7 +2,7 @@ export const T = {
   tr: {
     title: 'Canlı Likidasyonlar', on: 'Borsa bağlı', off: 'Bağlantı kopuk', lat: 'Gecikme', confirm: 'Doğrulama', last: 'Son veri', all: 'Tümü', window: 'Pencere', asset: 'Varlık',
     L: 'LONG', S: 'SHORT', longs: 'Long likide', shorts: 'Short likide', diff: 'Fark (L−S)', events: 'Olay', closes: 'Kapanışa', prev: 'Önceki', updated: 'güncellendi', lastLiq: 'Son', noLast: 'Henüz kayıtlı likidasyon yok',
-    none: 'Bu pencerede likidasyon yok', down: 'Veri alınamıyor', gap: 'Eksik veri: bu pencere doğrulanamıyor', verifying: 'Şimdilik yok · {n} işlem kontrol ediliyor',
+    none: 'Bu pencerede likidasyon yok', noneMin: '{x} ve üzeri likidasyon yok', filter: 'Filtre: en az {x}', down: 'Veri alınamıyor', gap: 'Eksik veri: bu pencere doğrulanamıyor', verifying: 'Şimdilik yok · {n} işlem kontrol ediliyor',
     gapN: '{n} işlem eksik; toplam düşük olabilir', gapU: 'Eksik süre var; toplam düşük olabilir', pendN: '{n} işlem doğrulanıyor',
     hero: '1 dakikalık mum', final2: 'KAPANIYOR · şu ana kadar', chart: 'Grafik', feed: 'Canlı akış', map: 'Bekleyen likidasyon haritası', set: 'Ayarlar',
     tabs: { sum: 'Özet', chart: 'Grafik', feed: 'Akış', map: 'Harita', set: 'Ayarlar' },
@@ -21,7 +21,7 @@ export const T = {
   en: {
     title: 'Live Liquidations', on: 'Connected', off: 'Disconnected', lat: 'Latency', confirm: 'Verification', last: 'Last data', all: 'All', window: 'Window', asset: 'Asset',
     L: 'LONG', S: 'SHORT', longs: 'Longs liquidated', shorts: 'Shorts liquidated', diff: 'Difference (L−S)', events: 'Events', closes: 'Closes in', prev: 'Previous', updated: 'updated', lastLiq: 'Last', noLast: 'No recorded liquidation yet',
-    none: 'No liquidations in this window', down: 'Data unavailable', gap: 'Missing data: this window cannot be verified', verifying: 'None so far · checking {n} trades',
+    none: 'No liquidations in this window', noneMin: 'No liquidations of {x} or more', filter: 'Filter: {x} or more', down: 'Data unavailable', gap: 'Missing data: this window cannot be verified', verifying: 'None so far · checking {n} trades',
     gapN: '{n} trades missing; total may be low', gapU: 'Some time is missing; total may be low', pendN: 'verifying {n} trades',
     hero: '1-minute candle', final2: 'CLOSING · total so far', chart: 'Chart', feed: 'Live feed', map: 'Pending liquidation map', set: 'Settings',
     tabs: { sum: 'Summary', chart: 'Chart', feed: 'Feed', map: 'Map', set: 'Settings' },

@@ -25,7 +25,7 @@ header{display:flex;align-items:center;gap:8px;padding:calc(10px + env(safe-area
 #hero.close{background:#f7f3e6;border-color:#f7f3e6;color:#14100a}#hero.close .h,#hero.close .v>div,#hero.close .f{color:#4c4535}#hero.close .v b{font-size:46px}
 #hero.close .L{color:#b80f22}#hero.close .S{color:#04693f}#hero.close .tag{color:#5b2fb0}#hero.close .v .msg{font-size:24px;color:#14100a;font-weight:700}#hero.close .cd{color:#14100a}
 
-#filters{padding:10px 0;display:grid;gap:8px}
+#filters{padding:10px 0;display:grid;gap:8px}#winInfo{margin:0;font-size:13.5px;grid-column:1/-1}
 .chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px;min-width:0}.chips::-webkit-scrollbar{display:none}.chips button{white-space:nowrap;flex:none}
 .row{display:flex;gap:8px 12px;align-items:center;min-width:0}
 
@@ -63,7 +63,7 @@ footer{font-size:13px;color:var(--tx);padding-top:12px}footer p{margin:0 0 8px}
 .phone #hero .v:has(b){flex-wrap:nowrap;gap:14px}.phone #hero .v b{font-size:21px}.phone #hero.close .v b{font-size:28px}.phone #hero.close .v .msg{font-size:19px}
 #tabs{display:none}
 .phone #tabs{position:fixed;z-index:10;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(5,1fr);background:#10161c;border-top:1px solid var(--ln);padding:4px max(4px,env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(4px,env(safe-area-inset-left))}
-#tabs button{background:none;border:0;border-radius:8px;min-height:54px;padding:0;font-size:12px;color:var(--dim);display:grid;justify-items:center;align-content:center;gap:3px}
+#tabs::after{content:'';position:absolute;top:100%;left:0;right:0;height:120px;background:inherit}#tabs button{background:none;border:0;border-radius:8px;min-height:54px;padding:0;font-size:12px;color:var(--dim);display:grid;justify-items:center;align-content:center;gap:3px}
 #tabs svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #tabs button[aria-pressed=true]{color:var(--tx);background:#1d2731;font-weight:600}
 
